@@ -681,6 +681,14 @@ func applyHTTPRouteDestination(
 					// hold `/` in case the entire path is removed
 					Substitution: `/\2`,
 				}
+			} else if model.UseGatewaySemantics(vs) && out.Match.GetPrefix() == "/" && !strings.HasSuffix(uri, "/") {
+				// a prefix rewrite would also replace the `/` in front of the path: `/foo` would become `/newfoo`
+				action.RegexRewrite = &matcher.RegexMatchAndSubstitute{
+					Pattern: &matcher.RegexMatcher{
+						Regex: `^/$|^(/.*)`,
+					},
+					Substitution: strings.ReplaceAll(uri, `\`, `\\`) + `\1`,
+				}
 			} else {
 				action.PrefixRewrite = uri
 			}

@@ -1282,6 +1282,25 @@ func TestBuildHTTPRoutes(t *testing.T) {
 		g.Expect(routeAction.Route.PrefixRewrite).To(Equal("/replace-prefix"))
 	})
 
+	t.Run("for root prefix path rewrite", func(t *testing.T) {
+		g := NewWithT(t)
+		cg := core.NewConfigGenTest(t, core.TestOptions{})
+
+		routes, err := route.BuildHTTPRoutesForVirtualService(node(cg), virtualServiceWithRewriteRootPrefixPath, 8080, gatewayNames, routeOpts)
+		xdstest.ValidateRoutes(t, routes)
+		g.Expect(err).NotTo(HaveOccurred())
+		g.Expect(len(routes)).To(Equal(1))
+
+		routeAction, ok := routes[0].Action.(*envoyroute.Route_Route)
+		g.Expect(ok).NotTo(BeFalse())
+		g.Expect(routeAction.Route.RegexRewrite).To(Equal(&matcher.RegexMatchAndSubstitute{
+			Pattern: &matcher.RegexMatcher{
+				Regex: `^/$|^(/.*)`,
+			},
+			Substitution: `/replace-prefix\1`,
+		}))
+	})
+
 	t.Run("for empty prefix path rewrite", func(t *testing.T) {
 		g := NewWithT(t)
 		cg := core.NewConfigGenTest(t, core.TestOptions{})
@@ -2582,6 +2601,46 @@ var virtualServiceWithRewritePrefixPath = config.Config{
 				Match: []*networking.HTTPMatchRequest{
 					{
 						Name: "prefix-path-rewrite",
+						Uri: &networking.StringMatch{
+							MatchType: &networking.StringMatch_Prefix{Prefix: "/prefix-to-be-replaced"},
+						},
+					},
+				},
+				Rewrite: &networking.HTTPRewrite{
+					Uri: "/replace-prefix",
+				},
+				Route: []*networking.HTTPRouteDestination{
+					{
+						Destination: &networking.Destination{
+							Host: "foo.example.org",
+						},
+						Weight: 100,
+					},
+				},
+			},
+		},
+	},
+}
+
+var virtualServiceWithRewriteRootPrefixPath = config.Config{
+	Meta: config.Meta{
+		GroupVersionKind: gvk.VirtualService,
+		Name:             "acme",
+		Annotations: map[string]string{
+			"internal.istio.io/route-semantics": "gateway",
+		},
+	},
+	Spec: &networking.VirtualService{
+		Hosts:    []string{},
+		Gateways: []string{"some-gateway"},
+		Http: []*networking.HTTPRoute{
+			{
+				Match: []*networking.HTTPMatchRequest{
+					{
+						Name: "prefix-path-rewrite",
+						Uri: &networking.StringMatch{
+							MatchType: &networking.StringMatch_Prefix{Prefix: "/"},
+						},
 					},
 				},
 				Rewrite: &networking.HTTPRewrite{

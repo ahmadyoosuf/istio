@@ -1,0 +1,9 @@
+apiVersion: release-notes/v2
+kind: bug-fix
+area: traffic-management
+issue:
+  - 60182
+releaseNotes:
+  - |
+    **Fixed** an issue where an HTTPRoute that matches the path prefix `/` and replaces it with a prefix such as `/foo`
+    rewrote `/bar` to `/foobar` instead of `/foo/bar`.
